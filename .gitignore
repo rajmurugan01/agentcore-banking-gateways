@@ -5,3 +5,6 @@ cdk/cdk.outputs.json
 __pycache__/
 *.pyc
 .env
+.deploy.log
+# Greenlight project state holds recorded tool calls; review before committing any of it
+.greenlight/

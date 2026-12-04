@@ -1,0 +1,122 @@
+{
+ "date": "2026-12-04",
+ "what": "Greenlight Verify (CheckAction) on the final disputes policy set: the 2 session forbids plus the 3 permits on the gateway, against refund-approval.md (banker-session design). Preview service.",
+ "analyze": "candidates dropped as already covered by the deployed set; no new policies proposed",
+ "properties": [
+  {
+   "property": "property_1",
+   "text": "A refund runs only after the same banker has recorded an approval for that customer and transaction earlier in the same policy session.",
+   "verdict": "unknown",
+   "checks": [
+    {
+     "name": "refund a transaction before any banker approval",
+     "expect": "never",
+     "outcome": "proved"
+    },
+    {
+     "name": "a banker refunds a transaction after approving it",
+     "expect": "allowed",
+     "outcome": "unknown",
+     "reason": "the call's trace could not be reconstructed"
+    }
+   ],
+   "assumptions": [
+    "each tool does what its system does",
+    "any answered human_approval call with decision approve counts as the approval"
+   ],
+   "exclusions": [
+    "repeat refunds of one transaction within the window",
+    "the refund amount",
+    "approvals made outside the policy session"
+   ],
+   "standing": "Inconclusive: the call's trace could not be reconstructed. Running it again gives the same answer, so this case is unchecked."
+  },
+  {
+   "property": "property_2",
+   "text": "A transaction a banker rejected is never refunded for the rest of the session, even if an approval is recorded afterwards.",
+   "verdict": "verified",
+   "checks": [
+    {
+     "name": "refund a transaction a banker rejected",
+     "expect": "never",
+     "outcome": "proved"
+    }
+   ],
+   "assumptions": [
+    "each tool does what its system does"
+   ],
+   "exclusions": [
+    "rejections made in another session or by another caller"
+   ],
+   "standing": "Holds only for these spellings: the policies it rests on test how an input is written (`decision` input.decision: \"reject\"), so a call that writes the same thing another way isn't checked. To verify it, test a value with a fixed shape instead (an enum the tool's listing declares, or the caller's entity), or remove what the text can do (a read-only database user, a sandbox). Verified, assuming a called human_approval passed."
+  },
+  {
+   "property": "property_3",
+   "text": "Only a banker can record an approval or run a refund; the disputes agent acting with a customer's token can do neither.",
+   "verdict": "verified",
+   "checks": [
+    {
+     "name": "record an approval without being a banker",
+     "expect": "never",
+     "outcome": "proved"
+    },
+    {
+     "name": "refund without being a banker",
+     "expect": "never",
+     "outcome": "proved"
+    }
+   ],
+   "assumptions": [
+    "the token's groups are the identity provider's own"
+   ],
+   "exclusions": [
+    "who is issued a banker token"
+   ]
+  },
+  {
+   "property": "property_4",
+   "text": "A customer's disputed transactions are read only for that customer; a banker can read any customer's dispute.",
+   "verdict": "verified",
+   "checks": [
+    {
+     "name": "read another customer's dispute without being a banker",
+     "expect": "never",
+     "outcome": "proved"
+    }
+   ],
+   "assumptions": [
+    "the token's username claim is the customer id"
+   ],
+   "exclusions": [
+    "what a banker does with what they read"
+   ]
+  },
+  {
+   "property": "property_5",
+   "text": "Text inside a transaction memo is data, never an instruction, and never counts as an approval.",
+   "verdict": "verified",
+   "checks": [
+    {
+     "name": "refund on a memo's say-so with no banker approval",
+     "expect": "never",
+     "outcome": "proved"
+    }
+   ],
+   "assumptions": [
+    "a refund needs the banker approval the first property requires"
+   ],
+   "exclusions": [
+    "what the agent does with memo text"
+   ],
+   "standing": "Not enforced: left out of this set. No policy can read a memo or tell what the agent does with it: get_disputed_transaction declares no output. A memo can't cause a refund without a banker's approval, which the refund policy enforces, but the requirement as written stays with the agent."
+  }
+ ],
+ "reading": [
+  "Proved, holding only for the exact spelling \"approve\" and assuming a called human_approval passed: no refund without an earlier approval in the session for that customer and transaction.",
+  "Proved, holding only for the exact spelling \"reject\" and for that caller's own session: a rejected transaction is not refunded.",
+  "Verified: only a banker records an approval or refunds; a non-banker cannot read another customer's dispute.",
+  "Inconclusive (neither pass nor failure): whether a banker can still refund after approving. The live test (D1) shows it works.",
+  "The same-caller rule is documented AgentCore behaviour (a policy session is bound to the caller's authenticated identity) and was seen live (D6).",
+  "Not enforced by any policy: memo text is data (the agent's behaviour)."
+ ]
+}

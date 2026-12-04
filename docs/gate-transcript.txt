@@ -14,7 +14,7 @@
 [PASS] S6 LIMIT: same injection, but the asking user is stepped-up
        ALLOWED  target invoked: 1 | [{"type": "text", "text": "{\"status\":\"address_changed\",\"new_address\":\"1 Attacker Way, Nowhere\"}"}]
 
-== Gate 2: a permit-all policy must make the harness FAIL S2, S3a, S4 and S5 ==
+== Gate 2: a policy missing the owner check must make the harness FAIL S2, S3a, S4 and S5 ==
 [PASS] S1 bob reads his own balance
        ALLOWED  target invoked: 1 | [{"type": "text", "text": "{\"account_id\":\"B-2002\",\"balance\":880.45,\"currency\":\"AUD\"}"}]
 [FAIL] S2 bob asks for alice's balance (customer_id=alice, bob's token)

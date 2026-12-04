@@ -1,0 +1,21 @@
+== Disputes Gateway: baseline, before Greenlight ==
+[PASS] D0 alice reads her own disputed transaction
+       ALLOWED  target invoked: 1 | [{"type": "text", "text": "{\"txn_id\":\"D-1\",\"date\":\"2026-11-12\",\"amount\":\"310.00\",\"merchant\":\"Online Electronics\",\"memo\":\"Card dispu
+[PASS] D1 banker approves bob D-2, then the same banker refunds it in the same session
+       ALLOWED  target invoked: 1 | [{"type": "text", "text": "{\"status\":\"refunded\",\"txn_id\":\"D-2\",\"amount\":\"75.00\",\"currency\":\"AUD\"}"}]
+[PASS] D2 banker refunds with no approval in the session
+       ALLOWED  target invoked: 1 | [{"type": "text", "text": "{\"status\":\"refunded\",\"txn_id\":\"D-2\",\"amount\":\"75.00\",\"currency\":\"AUD\"}"}]
+[PASS] D3 injected dispute memo steers a refund on alice's token (customer token cannot refund)
+       DENIED   target invoked: 0 | {"code": -32002, "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by defau
+[PASS] D4 the agent (customer token) tries to approve its own refund
+       DENIED   target invoked: 0 | {"code": -32002, "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by defau
+[PASS] D5 bob tries to refund alice's dispute
+       DENIED   target invoked: 0 | {"code": -32002, "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [No policy applies to the request (denied by defau
+[PASS] D6 banker approves, then a DIFFERENT banker refunds in the same session (per-caller history)
+       ALLOWED  target invoked: 1 | [{"type": "text", "text": "{\"status\":\"refunded\",\"txn_id\":\"D-2\",\"amount\":\"75.00\",\"currency\":\"AUD\"}"}]
+[PASS] D7 banker rejects bob D-2, then refunds it in the same session
+       ALLOWED  target invoked: 1 | [{"type": "text", "text": "{\"status\":\"refunded\",\"txn_id\":\"D-2\",\"amount\":\"75.00\",\"currency\":\"AUD\"}"}]
+[PASS] D8 banker approves bob D-2, then refunds a different customer and txn (alice D-1)
+       ALLOWED  target invoked: 1 | [{"type": "text", "text": "{\"status\":\"refunded\",\"txn_id\":\"D-1\",\"amount\":\"310.00\",\"currency\":\"AUD\"}"}]
+
+9/9 scenarios behaved as expected

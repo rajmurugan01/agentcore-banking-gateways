@@ -12,6 +12,7 @@ jobs:
         with: { node-version: 22 }
       - run: cd cdk && npm ci
       - run: python3 demo/lint_policies.py
+      - run: python3 demo/test_lint_gates.py
       - name: cdk synth (no AWS access needed)
         run: cd cdk && npx cdk synth --quiet
         env:
