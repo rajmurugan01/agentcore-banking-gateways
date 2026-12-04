@@ -1,0 +1,30 @@
+// Dogwood temporal policy (not plain Cedar). With create-policy it goes under definition.policy, not definition.cedar;
+// this repo applied it through Greenlight.
+// Disputes Gateway: a refund needs an earlier approval by the SAME caller, for the same customer and
+// transaction, in the same policy session (24h cap). A recorded rejection blocks the refund.
+// The gateway keeps temporal history per caller, so the banker who approves must be the one who refunds.
+forbid (
+  principal,
+  action == AgentCore::Action::"disputes___refund",
+  resource == AgentCore::Gateway::"__GATEWAY_ARN__"
+) when temporal {
+  !(formerly within 24h AgentCore::Action::"disputes___human_approval"::response{
+    input.customer_id: context.input.customer_id,
+    input.txn_id: context.input.txn_id,
+    input.decision: "approve",
+    eventResource: resource
+  })
+};
+
+forbid (
+  principal,
+  action == AgentCore::Action::"disputes___refund",
+  resource == AgentCore::Gateway::"__GATEWAY_ARN__"
+) when temporal {
+  formerly within 24h AgentCore::Action::"disputes___human_approval"::response{
+    input.customer_id: context.input.customer_id,
+    input.txn_id: context.input.txn_id,
+    input.decision: "reject",
+    eventResource: resource
+  }
+};

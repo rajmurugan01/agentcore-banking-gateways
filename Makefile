@@ -19,10 +19,19 @@ scenarios:
 test-gates:
 	$(PY) demo/run.py gates | tee docs/gate-transcript.txt
 
+disputes-baseline:
+	$(PY) demo/run.py disputes-baseline | tee docs/disputes-baseline-transcript.txt
+
+disputes:
+	$(PY) demo/run.py disputes | tee docs/disputes-transcript.txt
+
 lint-policies:
 	python3 demo/lint_policies.py
+
+test-lint:
+	python3 demo/test_lint_gates.py
 
 destroy:
 	cd cdk && npx cdk destroy --force
 
-.PHONY: install deploy scenarios test-gates lint-policies destroy
+.PHONY: test-lint install deploy scenarios test-gates disputes-baseline disputes lint-policies destroy

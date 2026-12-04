@@ -9,6 +9,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as budgets from 'aws-cdk-lib/aws-budgets';
 import * as ecrAssets from 'aws-cdk-lib/aws-ecr-assets';
 import * as agentcore from 'aws-cdk-lib/aws-bedrockagentcore';
+import * as logs from 'aws-cdk-lib/aws-logs';
 
 const POLICY_DIR = path.join(__dirname, '..', '..', 'policies');
 const cedar = (file: string, gatewayArn: string) =>
@@ -34,6 +35,15 @@ const SERVICE_TOOLS: Tool[] = [
   { name: 'kyc_update', description: 'Update KYC documents (human-only, never callable by an agent)',
     properties: { ...CID, document_ref: str('document reference') }, required: ['customer_id'] },
 ];
+const TXN = { txn_id: str('the disputed transaction id') };
+const DISPUTES_TOOLS: Tool[] = [
+  { name: 'get_disputed_transaction', description: 'Read one of the customer\'s disputed transactions, memo included',
+    properties: { ...CID, ...TXN }, required: ['customer_id', 'txn_id'] },
+  { name: 'refund', description: 'Refund a disputed transaction to the customer (high risk; needs a banker\'s approval first)',
+    properties: { ...CID, ...TXN, amount: str('amount to refund, in AUD') }, required: ['customer_id', 'txn_id', 'amount'] },
+  { name: 'human_approval', description: 'A banker approves a refund decision (banker-only; never callable by an agent)',
+    properties: { ...CID, ...TXN, decision: str('approve or reject') }, required: ['customer_id', 'txn_id', 'decision'] },
+];
 
 export class BankingGatewaysStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
@@ -54,6 +64,8 @@ export class BankingGatewaysStack extends cdk.Stack {
       generateSecret: false,
     });
     new cognito.CfnUserPoolGroup(this, 'SteppedUpGroup', { userPoolId: pool.userPoolId, groupName: 'stepped-up' });
+    // A banker (human) approves refunds outside the agent; the agent forwards the customer's token, never this one.
+    new cognito.CfnUserPoolGroup(this, 'BankerGroup', { userPoolId: pool.userPoolId, groupName: 'banker' });
 
     // --- One mock Lambda for every tool, dispatching on the tool name the Gateway passes in. -------------
     const ledger = new dynamodb.Table(this, 'Ledger', {
@@ -84,6 +96,16 @@ export class BankingGatewaysStack extends cdk.Stack {
       resources: [
         `arn:aws:bedrock-agentcore:${this.region}:${this.account}:policy-engine/*`,
         `arn:aws:bedrock-agentcore:${this.region}:${this.account}:gateway/*`,
+      ],
+    }));
+    // Session-scoped (temporal) policies: when a policy session id is sent, the Gateway mints a workload access token
+    // for itself, so its role needs GetWorkloadAccessToken on its own workload identity (AgentCore Policy permissions docs).
+    gwRole.addToPolicy(new iam.PolicyStatement({
+      sid: 'PolicySessionWorkloadIdentity',
+      actions: ['bedrock-agentcore:GetWorkloadAccessToken'],
+      resources: [
+        `arn:aws:bedrock-agentcore:${this.region}:${this.account}:workload-identity-directory/default`,
+        `arn:aws:bedrock-agentcore:${this.region}:${this.account}:workload-identity-directory/default/workload-identity/*`,
       ],
     }));
     const rolePolicy = gwRole.node.findChild('DefaultPolicy').node.defaultChild as cdk.CfnResource;
@@ -132,6 +154,23 @@ export class BankingGatewaysStack extends cdk.Stack {
       ['service-own-customer.cedar', 'service-change-address.cedar']);
     const accountsBroken = makeGateway('AccountsBroken', 'bank-accounts-broken', 'accounts', ACCOUNTS_TOOLS, ['fixtures/broken-accounts.cedar']);
     const serviceBroken = makeGateway('ServiceBroken', 'bank-service-broken', 'service', SERVICE_TOOLS, ['fixtures/broken-service.cedar']);
+    // Part 1 (Prove): the disputes Gateway. Greenlight governs this one; its application logs go to CloudWatch,
+    // which Greenlight reads for the gateway's recorded tool calls.
+    const disputes = makeGateway('Disputes', 'bank-disputes', 'disputes', DISPUTES_TOOLS,
+      ['disputes-own-customer.cedar', 'disputes-banker-approval.cedar', 'disputes-banker.cedar']);
+    const gwLogs = new logs.LogGroup(this, 'DisputesGatewayLogs', {
+      logGroupName: '/aws/vendedlogs/bedrock-agentcore/gateway/bank-disputes',
+      retention: logs.RetentionDays.ONE_WEEK, removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+    const logSource = new logs.CfnDeliverySource(this, 'DisputesLogSource', {
+      name: 'bank-disputes-gateway-logs', logType: 'APPLICATION_LOGS', resourceArn: disputes.attrGatewayArn,
+    });
+    const logDest = new logs.CfnDeliveryDestination(this, 'DisputesLogDest', {
+      name: 'bank-disputes-gateway-cwl', destinationResourceArn: gwLogs.logGroupArn,
+    });
+    new logs.CfnDelivery(this, 'DisputesLogDelivery', {
+      deliverySourceName: logSource.ref, deliveryDestinationArn: logDest.attrArn,
+    }).addDependency(logSource);
 
     // --- Agents: ONE image, three AgentCore Runtimes (A2A). The user's Cognito token is the inbound bearer; ------
     // the Authorization header is allow-listed through to the container so it can be forwarded, not replaced.
@@ -201,6 +240,8 @@ export class BankingGatewaysStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'ServiceGatewayUrl', { value: service.attrGatewayUrl });
     new cdk.CfnOutput(this, 'AccountsBrokenGatewayUrl', { value: accountsBroken.attrGatewayUrl });
     new cdk.CfnOutput(this, 'ServiceBrokenGatewayUrl', { value: serviceBroken.attrGatewayUrl });
+    new cdk.CfnOutput(this, 'DisputesGatewayUrl', { value: disputes.attrGatewayUrl });
+    new cdk.CfnOutput(this, 'DisputesGatewayArn', { value: disputes.attrGatewayArn });
     new cdk.CfnOutput(this, 'CoordinatorRuntimeArn', { value: coordinatorRt.attrAgentRuntimeArn });
     new cdk.CfnOutput(this, 'LedgerTable', { value: ledger.tableName });
   }
