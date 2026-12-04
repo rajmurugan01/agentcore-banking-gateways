@@ -1,5 +1,5 @@
 // Disputes Gateway, banker side: a member of the "banker" group may read any customer's dispute and refund.
-// This permit has no owner check on purpose. It is safe only with disputes-refund-needs-approval.cedar
+// This permit has no owner check on purpose. It is safe only with disputes-refund-needs-approval.dw
 // alongside it: the lint refuses this permit unless that forbid is present.
 permit(
   principal is AgentCore::OAuthUser,

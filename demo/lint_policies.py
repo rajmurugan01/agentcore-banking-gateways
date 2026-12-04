@@ -67,7 +67,7 @@ def main():
     if any("service___kyc_update" in p.read_text() and "permit" in p.read_text() for p in real):
         print("FAIL: a real permit mentions kyc_update; it must stay default-deny")
         return 1
-    print(f"ok: {len(real)} real policies bind customer_id to the token, {len(fixtures)} fixtures still trip the lint")
+    print(f"ok: {len(real)} real policies pass (customer_id bound to the token, or a named banker exception), {len(fixtures)} fixtures still trip the lint")
     return 0
 
 

@@ -78,13 +78,28 @@ Cold means a new Runtime session per request. Most of the cold cost is session s
 
 List prices read from the AWS AgentCore pricing page on 2026-11-17: Gateway API invocations $0.005 per 1,000, Policy $0.000025 per authorization request. The page does not state a region, and it does not name `tools/call` or `tools/list`, so mapping them to the "API Invocations" row is my inference. A full run of this repo makes a few hundred Gateway invocations, which is cents at those rates. **Runtime and Bedrock model costs are not computed here** (the Haiku 4.5 price was not confirmed). Check Cost Explorer before relying on this; a US$20 monthly budget alarm is part of the stack.
 
+## Refund approval on a disputes gateway
+
+A second use case: no refund runs until a banker has approved that customer's transaction. The same banker approves and refunds, because the gateway keeps session history per caller.
+
+**`make deploy` does not apply the approval rules.** It deploys the gateway and its Cedar permits, so until you apply `policies/disputes-refund-needs-approval.dw`, any banker can refund with no approval. I applied the two history rules in that file through AWS Greenlight (preview), log only first, then enforce. Applying them another way is not tested here. Replace `__GATEWAY_ARN__` with your gateway's ARN.
+
+```
+make disputes-baseline   # before the history rules (overwrites the saved transcript and results)
+make disputes            # after the history rules are enforced (same)
+make lint-policies       # offline: banker refund permit needs an approval forbid on disk
+make test-lint           # proves the lint rejects a broken one
+```
+
+Saved runs: `docs/disputes-baseline-transcript.txt` and `docs/disputes-transcript.txt`. The lint reads files, so it cannot tell you what is deployed. Remove any Greenlight-applied policies before `make destroy`.
+
 ## Run it
 
 Needs an AWS account, Docker (arm64 images), Node 22, Python 3.
 
 ```
 export ALERT_EMAIL=you@example.com     # budget alarm recipient (required)
-make deploy                            # CDK: Cognito, Lambda, 4 Gateways, 3 Runtimes, budget
+make deploy                            # CDK: Cognito, Lambda, 5 Gateways, 3 Runtimes, budget
 make scenarios                         # policy layer, deterministic
 make test-gates                        # proves the harness catches a wrong policy
 .venv/bin/python demo/agents_bench.py all   # real-model runs and latency
