@@ -1,5 +1,5 @@
 // Disputes Gateway, customer side: read only the signed-in customer's own disputes. A customer token cannot
-// refund: refund is banker-only (disputes-banker.cedar), gated by disputes-refund-needs-approval.cedar.
+// refund: refund is banker-only (disputes-banker.cedar), gated by disputes-refund-needs-approval.dw.
 permit(
   principal is AgentCore::OAuthUser,
   action == AgentCore::Action::"disputes___get_disputed_transaction",
